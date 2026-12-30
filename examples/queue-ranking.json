@@ -1,0 +1,37 @@
+{
+  "schema_version": "1",
+  "model": "two_job_queue_ranking",
+  "model_version": "1",
+  "provenance": "synthetic",
+  "assumptions": {
+    "server": "single_uninterrupted",
+    "arrivals": "both_at_zero",
+    "durations": "scoring_only",
+    "ranking_error": "common_conditional_rate_for_unequal_durations",
+    "switching_cost": "zero"
+  },
+  "units": {"duration": "minutes", "metric": "minutes_per_job"},
+  "baseline": "A_then_B",
+  "candidate": "supplied_ranking_ties_A",
+  "metric": "mean_wait_before_service",
+  "claim": "expected_baseline_minus_candidate_at_least_threshold",
+  "decision_rule": "exact_expectation_gte",
+  "threshold": 1.25,
+  "error_rates": [
+    {"numerator": 0, "denominator": 1},
+    {"numerator": 1, "denominator": 10},
+    {"numerator": 1, "denominator": 6},
+    {"numerator": 1, "denominator": 4},
+    {"numerator": 1, "denominator": 3},
+    {"numerator": 1, "denominator": 2},
+    {"numerator": 1, "denominator": 1}
+  ],
+  "operating_range": {
+    "a": 6,
+    "scenarios": [
+      {"b": 2, "weight": 1},
+      {"b": 4, "weight": 1}
+    ]
+  },
+  "sensitivity": [6, 8]
+}
