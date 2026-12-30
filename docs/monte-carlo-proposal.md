@@ -1,6 +1,6 @@
 # EUREKA v0.4.0 — Monte Carlo Simulation and Statistical Validation
 
-**Draft protocol for review. No sampling or implementation is authorized by
+**Proposed protocol. No sampling or implementation is authorized by
 this document.** Keep [the exact assignment](../CODEX_PROMPT.md) in force.
 [PR #4](https://github.com/dauffrey/EUREKA/pull/4) was merged, but its GitHub
 review record did not show the required non-author human approval when this
@@ -29,11 +29,27 @@ job. Direct enumeration visits `8^32 = 79,228,162,514,264,337,593,543,950,336`
 histories. Even an illustrative billion complete histories per second
 would take over 2.5 trillion years. This is a calculated scale comparison,
 not a benchmark or a proof that every exact algorithm is infeasible.
-Before sampling, assess whether an exact recurrence can merge equivalent
-states within the offline resource budget. It must preserve the queued
-forecasts, arrival times, tie order, elapsed time, accumulated wait and
-maximum wait or demonstrate equivalent sufficient information. If a practical
-exact method is found, report it and reconsider sampling with the owner.
+
+### Check exact feasibility first
+
+Before sampling, assess a dynamic program that merges equivalent states.
+For the primary effect, the difference of the two marginal pass probabilities
+suffices. Consider separate recurrences for each policy to avoid tracking
+the full joint history. Preserve all information needed for future decisions
+and scoring, including queued forecasts, arrival times, tie order, current
+time and accumulated wait. A violation of either wait limit is irreversible
+and can terminate that branch. Validate any reduction against the four-job
+reference below, using its exact marginal pass probabilities.
+
+Use a single offline process with a **60-second wall-clock limit and 512 MiB
+peak resident memory limit** for the complete 32-job exact calculation,
+including both policies. These are proposed engineering budgets. Record
+hardware, runtime, command, state representation, states visited, elapsed
+time, peak memory and any limit reached. Stop at either limit. Distinguish a
+resource limit from an implementation error. If the exact calculation fits,
+report it and reconsider sampling with the owner. Otherwise document the
+observed bottleneck and why sampling is warranted before proceeding. An
+unfinished calculation provides no scientific decision.
 
 ## Freeze the synthetic experiment before execution
 
@@ -79,6 +95,22 @@ forecast. Keep scoring free of random draws. Pin the stream algorithm,
 Python runtime, draw order and mapping in the manifest. Reject missing,
 boolean, negative or out-of-range seeds (use unsigned 32-bit integers).
 Document replay compatibility and fail explicitly on stream disagreement.
+
+After authorization and before the primary run, freeze a known-answer test
+for the first 16 draws from a fresh generator at seed `404032`. Record the
+raw values and decoded (duration, forecast) pairs using a separately checked
+reference. Run the test on a separate instance so it cannot advance the
+experiment stream. Include a hand check for raw values 0, 3, 4 and 15,
+which must decode to (1,7), (7,1), (1,1) and (7,7) respectively.
+
+Compute a streaming SHA-256 digest over the raw job draws, one byte per
+value (0 through 15), in shift then job order, with no separators. Require
+exactly 3,200,000 bytes for the primary run. Store the digest and count in
+the manifest and verify both on replay even when aggregate results match.
+Give both policy evaluators the same immutable shift. Test equality of
+their input sequences by job ID before dispatch, keeping hidden durations
+out of policy decisions. Test that a changed draw, a reordered stream of
+distinct values or a mismatched workload fails verification.
 
 Record integer counts n00, n01, n10, n11 in (B,C) order. Require their sum
 to equal N. Report both pass rates and the paired estimate
@@ -143,13 +175,32 @@ For the two-job fixture draw B by a fair bit and reversal by
 `randrange(denominator) < numerator` in that order. Use actual service times.
 For four jobs use the primary bit mapping. Preserve all 24 comparisons.
 
-Compare mean savings in minutes per job against the exact seven values
-and paired pass-rate difference against 7/1024. Require absolute error
-≤ 1/40 in each case's own units. Both variables have range width 2.
-The union bound for any deviation exceeding this tolerance is at most
-`48 exp(−50000 × (1/40)² / 2) < 0.000008` under ideal independent draws
-within each case. No independence across checks is needed. Document this
-small false-alarm risk. Investigate misses without changing seeds or
+Check each seed separately with exact comparisons. Never pool estimates.
+
+| Diagnostic | Reference | Maximum absolute error |
+| --- | --- | --- |
+| 21 two-job checks | Exact mean savings for the corresponding rate | 1/40 minute per job |
+| 3 four-job checks | Paired pass-rate difference 7/1024 | 1/250 (0.4 percentage points) |
+
+The four-job tolerance must reject both zero and −7/1024. Unit-test those
+failures, acceptance at exactly the tolerance and rejection just beyond it.
+For 50,000 shifts the acceptable integer range for n01 − n10 is 142 to
+541 inclusive. Test both ends and their immediate neighbors.
+
+Under independent draws within each check, bound the chance of any false
+alarm for a correct simulator as follows.
+
+- Two-job savings lie in [0,2]. Hoeffding's inequality for 21 two-sided
+  checks gives `42 exp(−50000 × (1/40)² / 2) < 0.000006877`.
+- For the four-job difference, only discordant pairs contribute to D².
+  Thus `Var(D) ≤ E[D²] = (864 + 416)/65536 = 5/256` and
+  `|D − E[D]| ≤ 2`. With `r = 1/250`, Bernstein's inequality for three
+  two-sided checks gives
+  `6 exp(−50000 × r² / (2 × (5/256 + 2r/3))) < 0.000000090`.
+
+The union bound across all 24 checks is below 0.000007. No independence
+across checks is needed. These diagnostic tolerances leave the primary
+interval unchanged. Investigate misses without changing seeds or
 tolerances. Report estimates, exact values and deviations even on failure.
 Never demand a definitive sampled decision at the exact 1/6 boundary.
 These checks do not establish empirical coverage or real-world accuracy.
