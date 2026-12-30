@@ -88,7 +88,9 @@ the working directory's `runs/`, set the shell variable `RUN_DIR` to the run
 path before using the recorded replay command. This keeps absolute private
 paths out of the manifest. Replay never executes saved commands.
 
-Replay requires engine 0.2.0 and schema 1, verifies the three payload digests
+Engine 0.3.0 replays this schema 1 model from engines 0.2.0 and 0.3.0.
+See the [compatibility rules](ranking.md#records-and-replay).
+Replay verifies the three payload digests
 against the manifest, validates the saved specification, recalculates every
 scientific field and checks the rendered report. Runtime metadata is outside
 the scientific comparison. A matching replay checks reproducibility only.
@@ -104,11 +106,12 @@ and L3 respectively for this fixture. No empirical or independent replication
 claim follows. A dispatcher may lack reliable durations. Staggered arrivals
 can remove the choice of order, and setup time can offset savings.
 
-Next, predeclare an offline check in which the dispatcher reverses each
+The [ranking extension](ranking.md) implements the proposed offline check.
+The dispatcher receives a reversed
 ranking with probability 0, 1/6, 1/3 or 1. Keep actual durations and the
 baseline fixed. Enumerate correct and reversed orders at each error rate,
 including all cases. Test the same 1.25 threshold separately at each rate.
-This would measure sensitivity to bad information without estimating actual
+This measures sensitivity to bad information without estimating actual
 error rates. Real-world claims would still require independent timed trials
 with recorded arrivals, service starts, setup times and clock uncertainty.
 
