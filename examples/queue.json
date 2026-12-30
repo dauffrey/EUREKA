@@ -1,0 +1,27 @@
+{
+  "schema_version": "1",
+  "model": "two_job_queue",
+  "model_version": "1",
+  "provenance": "synthetic",
+  "assumptions": {
+    "server": "single_uninterrupted",
+    "arrivals": "both_at_zero",
+    "durations": "known",
+    "switching_cost": "zero"
+  },
+  "units": {"duration": "minutes", "metric": "minutes_per_job"},
+  "baseline": "A_then_B",
+  "candidate": "shorter_first_ties_A",
+  "metric": "mean_wait_before_service",
+  "claim": "expected_baseline_minus_candidate_at_least_threshold",
+  "decision_rule": "exact_expectation_gte",
+  "threshold": 1.25,
+  "operating_range": {
+    "a": 6,
+    "scenarios": [
+      {"b": 2, "weight": 1},
+      {"b": 4, "weight": 1}
+    ]
+  },
+  "sensitivity": [6, 8]
+}
