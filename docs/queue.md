@@ -111,3 +111,36 @@ including all cases. Test the same 1.25 threshold separately at each rate.
 This would measure sensitivity to bad information without estimating actual
 error rates. Real-world claims would still require independent timed trials
 with recorded arrivals, service starts, setup times and clock uncertainty.
+
+## L4 computational reproduction record
+
+The implementing agent ran the following commands at revision
+`26d7a8563f2feb9f2c81bcccba2e698cde65c46e` in two fresh local
+`git clone --no-local` checkouts on the same Linux x86_64 host. Each used
+a clean environment (`env -i`, separate HOME, user site disabled, PATH
+selecting CPython 3.12.14 and 3.13.5 respectively). Only the standard
+library was needed. This is a self-check by one investigator.
+
+```sh
+python3 -m unittest -v
+python3 eureka.py --seed 42
+python3 -m validation run examples/queue.json --out runs/demo-001
+python3 -m validation replay runs/demo-001
+```
+
+Both passed 17 tests, reproduced the seed-42 preview (paper folding,
+acoustics, accessibility design, no electricity), supported the prediction
+at 1.5 minutes per job and matched on replay. From the common parent of
+the two checkouts, all three byte comparisons succeeded with zero tolerance.
+
+```sh
+for f in spec.json result.json report.md; do
+  cmp "first/runs/demo-001/$f" "second/runs/demo-001/$f"
+done
+```
+
+The result SHA-256 was
+`1f99a44d11f92ddec66432ca0be5085218e003ebc6920937146928f3ec62268a`
+in both runs. UUIDs, timestamps and Python versions differed as expected.
+The README's second experiment also ran and replayed successfully on
+3.12.14 with a refuted decision. Python 3.10 was unavailable for testing.
