@@ -2,7 +2,7 @@
 import argparse
 from pathlib import Path
 
-from .report import display
+from .report import display, interval_text
 from .storage import replay, run
 
 
@@ -23,6 +23,12 @@ def main():
             message = "replay matched"
     except (ValueError, OSError, RecursionError) as exc:
         parser.error(str(exc))
+    if "rates" in result:
+        print(f"{message}: supported interval {interval_text(result)}")
+        for rate in result["rates"]:
+            print(f"p={rate['error_rate']}: {rate['decision']}, expected improvement "
+                  f"{rate['expected']['improvement']} min/job")
+        return
     print(f"{message}: {result['decision']}, expected improvement "
           f"{display(result['expected']['improvement'])} minutes per job")
 

@@ -12,9 +12,9 @@ from uuid import uuid4
 from . import __version__
 from .queue import evaluate
 from .report import render
-from .spec import decode, fields, parse_spec
+from .spec import FIXED, decode, fields, parse_spec
 
-LIMITS = {"spec.json": 65536, "result.json": 262144, "report.md": 131072}
+LIMITS = {"spec.json": 65536, "result.json": 4 * 1024**2, "report.md": 1024**2}
 
 
 def read(path, limit=65536):
@@ -50,7 +50,7 @@ def revision():
         return "unknown"
 
 
-def manifest(files, destination):
+def manifest(files, destination, result):
     # Never store absolute host paths. External runs can be relocated for replay.
     try:
         location = destination.resolve().relative_to(Path.cwd() / "runs")
@@ -58,6 +58,7 @@ def manifest(files, destination):
     except ValueError:
         argument = '"$RUN_DIR"'
     return dict(schema_version="1", engine=__version__, run_id=str(uuid4()),
+                model=result["model"], model_version=result["model_version"],
                 created_utc=datetime.now(timezone.utc).isoformat(),
                 source_head=revision(), python=platform.python_version(),
                 implementation=platform.python_implementation(),
@@ -77,7 +78,11 @@ def run(source, destination):
     result = evaluate(parse_spec(raw))
     files = {"spec.json": raw, "result.json": encode(result),
              "report.md": render(result).encode()}
-    files["manifest.json"] = encode(manifest(files, destination))
+    files["manifest.json"] = encode(manifest(files, destination, result))
+    for name, data in files.items():
+        limit = LIMITS.get(name, 65536)
+        if len(data) > limit:
+            raise ValueError(f"{name} exceeds {limit} bytes")
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent) as tmp:
         stage = Path(tmp) / "run"
@@ -93,13 +98,15 @@ def run(source, destination):
 
 def replay(directory):
     meta = decode(read(directory / "manifest.json"))
-    fields(meta, ("schema_version", "engine", "run_id", "created_utc", "source_head",
+    legacy = isinstance(meta, dict) and meta.get("engine") == "0.2.0"
+    model_keys = () if legacy else ("model", "model_version")
+    fields(meta, (*model_keys, "schema_version", "engine", "run_id", "created_utc", "source_head",
                   "python", "implementation", "dependencies", "provenance", "method",
                   "replay", "sha256"), "manifest")
     for key in meta.keys() - {"sha256"}:
         if not isinstance(meta[key], str) or not meta[key]:
             raise ValueError(f"invalid manifest.{key}")
-    if meta["schema_version"] != "1" or meta["engine"] != __version__:
+    if meta["schema_version"] != "1" or meta["engine"] not in ("0.2.0", __version__):
         raise ValueError("unsupported manifest schema or engine version")
     if meta["method"] != "exact_enumeration" or meta["provenance"] != "synthetic":
         raise ValueError("unsupported manifest method or provenance")
@@ -112,6 +119,10 @@ def replay(directory):
         files[name] = data
 
     result = evaluate(parse_spec(files["spec.json"]))
+    # Engine 0.2.0 omitted model fields and only supported the original queue.
+    contract = FIXED if legacy else meta
+    if any(contract[key] != result[key] for key in ("model", "model_version")):
+        raise ValueError("unsupported manifest model or version for saved specification")
     saved = decode(files["result.json"])
     expected = decode(encode(result))
     fields(saved, expected, "result")

@@ -1,4 +1,4 @@
-# EUREKA · 0.2.0
+# EUREKA · 0.3.0
 
 Draw three disciplines from different fields and one practical constraint. Use the combination to design something useful and test what makes it different.
 
@@ -59,3 +59,24 @@ python3 -m validation replay runs/demo-002
 The stricter claim is refuted. See the [schema and hand calculation](docs/queue.md)
 for input limits, interpretation, replay and rollback. Draw history remains
 separate. Use a fresh non-date name for each experiment.
+
+## How often can the ranking be wrong?
+
+A dispatcher who lacks reliable durations can follow a supplied ranking.
+Run the synthetic uncertainty experiment with a fresh output directory.
+
+```sh
+python3 -m validation run examples/queue-ranking.json --out runs/ranking-030
+python3 -m validation replay runs/ranking-030
+```
+
+With equally likely B durations of 2 and 4 minutes and A fixed at 6, the
+ranking saves at least 1.25 minutes per job in expectation for error rates
+**from 0 through 1/6 inclusive**. At 1/6 only 5/12 of the probability mass
+meets the threshold individually. Rounding the input to 16.67% flips the
+decision. The rates are hypothetical and apply equally to both durations.
+
+See [the ranking protocol](docs/ranking.md) for the exact calculation,
+limits, cross-version replay and reproduction record. The report separates
+primary outcomes from stress cases, including losses when B is longer.
+The CLI accepts both supported and refuted results in one successful run.
