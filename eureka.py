@@ -1,4 +1,4 @@
-"""EUREKA 0.2.0 — create a reproducible invention brief offline."""
+"""EUREKA 0.3.0 — create a reproducible invention brief offline."""
 import argparse
 from datetime import date
 from itertools import combinations

@@ -12,6 +12,7 @@ class Experiment:
     scenarios: tuple[tuple[int, int], ...]
     sensitivity: tuple[int, ...]
     threshold: Fraction
+    error_rates: tuple[Fraction, ...] = ()
 
 
 FIXED = {
@@ -32,6 +33,20 @@ FIXED = {
     "claim": "expected_baseline_minus_candidate_at_least_threshold",
     "decision_rule": "exact_expectation_gte",
 }
+
+
+RANKING = {
+    **FIXED,
+    "model": "two_job_queue_ranking",
+    "candidate": "supplied_ranking_ties_A",
+    "assumptions": {
+        **FIXED["assumptions"],
+        "durations": "scoring_only",
+        "ranking_error": "common_conditional_rate_for_unequal_durations",
+    },
+}
+
+MAX_BRANCH_SLOTS = 4096
 
 
 def _unique(pairs):
@@ -80,12 +95,35 @@ def _cases(values, path):
     return values
 
 
+def _rates(values, case_count):
+    rates = set()
+    for i, pair in enumerate(_cases(values, "error_rates")):
+        path = f"error_rates[{i}]"
+        fields(pair, ("numerator", "denominator"), path)
+        denominator = _integer(pair["denominator"], path + ".denominator")
+        numerator = pair["numerator"]
+        if type(numerator) is not int or not 0 <= numerator <= denominator:
+            raise ValueError(f"{path}.numerator must be an integer in 0..denominator")
+        rate = Fraction(numerator, denominator)
+        if rate in rates:
+            raise ValueError(f"duplicate error rate {rate}")
+        rates.add(rate)
+    if 2 * len(rates) * case_count > MAX_BRANCH_SLOTS:
+        raise ValueError(f"grid exceeds {MAX_BRANCH_SLOTS} branch slots")
+    return tuple(sorted(rates))
+
+
 def parse_spec(data):
     if len(data) > 65536:
         raise ValueError("specification exceeds 65536 bytes")
     obj = decode(data)
-    fields(obj, [*FIXED, "threshold", "operating_range", "sensitivity"], "spec")
-    for key, expected in FIXED.items():
+    ranking = isinstance(obj, dict) and obj.get("model") == RANKING["model"]
+    contract = RANKING if ranking else FIXED
+    keys = [*contract, "threshold", "operating_range", "sensitivity"]
+    if ranking:
+        keys.append("error_rates")
+    fields(obj, keys, "spec")
+    for key, expected in contract.items():
         if obj[key] != expected:
             raise ValueError(f"unsupported {key}, expected {expected}")
     threshold = obj["threshold"]
@@ -106,4 +144,6 @@ def parse_spec(data):
     durations = [b for b, _ in scenarios] + list(sensitivity)
     if len(set(durations)) != len(durations):
         raise ValueError("B durations must be distinct across scenarios and sensitivity")
-    return Experiment(a, tuple(sorted(scenarios)), tuple(sorted(sensitivity)), Fraction(threshold))
+    rates = _rates(obj["error_rates"], len(durations)) if ranking else ()
+    return Experiment(a, tuple(sorted(scenarios)), tuple(sorted(sensitivity)),
+                      Fraction(threshold), rates)
