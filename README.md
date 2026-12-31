@@ -47,6 +47,12 @@ writing to them. Exit 0 indicates successful calculation or matching replay,
 including a **refuted** claim. Exit 2 indicates a usage, input, storage or
 verification error. Errors provide no scientific decision.
 
+Keep the four files together as ordinary files when moving a run. Replay
+checks the recording metadata and payloads, then recomputes the result.
+A message such as `replay mismatch in result.scenarios[1].improvement`
+identifies the second primary case. Preserve the failed record and compare
+it with a trusted backup. See [verification details](docs/queue.md#records-and-verification).
+
 For a second experiment, copy the example, change just the threshold and
 use a new output directory. This example is an exploratory comparison.
 

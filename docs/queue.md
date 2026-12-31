@@ -90,10 +90,32 @@ paths out of the manifest. Replay never executes saved commands.
 
 Engine 0.3.0 replays this schema 1 model from engines 0.2.0 and 0.3.0.
 See the [compatibility rules](ranking.md#records-and-replay).
-Replay verifies the three payload digests
-against the manifest, validates the saved specification, recalculates every
-scientific field and checks the rendered report. Runtime metadata is outside
-the scientific comparison. A matching replay checks reproducibility only.
+Both publication and replay check the manifest format. The run ID must be
+a canonical UUID4. Creation time must use the engine's ISO format with a
+`+00:00` offset. The source is a full 40- or 64-digit hexadecimal Git ID
+with optional `+modified`, or `unknown`. The manifest records a Python version,
+implementation, the standard library and a single replay command using a
+quoted path under `runs/` when needed or the external `"$RUN_DIR"` placeholder.
+These checks assess format only. They cannot authenticate the recorded
+history or prove which environment produced the data.
+
+Replay requires all four files to be regular files within the run directory.
+Copy the files themselves when moving a run. Symbolic links in place of any
+of the four files cause an error even when the linked bytes match. The old
+location need not exist. Replay checks the three payload digests, validates
+the saved specification, recalculates every scientific field and checks the
+rendered report. Scientific comparisons require exact values and JSON types.
+Replay checks object keys and list lengths against the recomputed result
+before descending into their contents. It never serializes saved JSON values.
+This prevents nested inputs from expanding through indentation during
+comparison. The input byte limits still apply during parsing.
+An index in a mismatch message starts at zero. For example,
+`result.scenarios[1].weight` refers to the weight of the second case in
+sorted order. Valid changes in runtime metadata do not affect this comparison.
+
+If verification fails, keep the original for investigation. Restore a trusted
+copy separately or start a new run from a verified input. A matching replay
+checks computational reproducibility only.
 For rollback, retain the original checkout or revision with the local records
 for replay, and revert the feature commit(s) for draw-only use. There is no
 draw migration. Future schema changes should preserve old runs and write

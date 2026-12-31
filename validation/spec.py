@@ -49,11 +49,16 @@ RANKING = {
 MAX_BRANCH_SLOTS = 4096
 
 
+def _key_label(key):
+    # Bound diagnostic size before escaping a potentially long input key.
+    return ascii(key[:32]) + ("..." if len(key) > 32 else "")
+
+
 def _unique(pairs):
     obj = {}
     for key, value in pairs:
         if key in obj:
-            raise ValueError(f"duplicate JSON key {key!a}")
+            raise ValueError(f"duplicate JSON key {_key_label(key)}")
         obj[key] = value
     return obj
 
@@ -80,7 +85,7 @@ def fields(obj, expected, path):
     if missing:
         raise ValueError(f"{path} missing {min(missing)}")
     if extra:
-        raise ValueError(f"{path} unknown field {min(extra)!a}")
+        raise ValueError(f"{path} unknown field {_key_label(min(extra))}")
 
 
 def _integer(value, path):
