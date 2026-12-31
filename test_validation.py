@@ -1,5 +1,6 @@
 """Offline acceptance checks for the synthetic queue."""
 from fractions import Fraction
+from itertools import product
 import hashlib
 import json
 from pathlib import Path
@@ -65,6 +66,26 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(result["expected"]["candidate"], Fraction(1, 2))
         self.assertEqual(result["mass_meeting_threshold"], 1)
         self.assertEqual(result["decision"], "supported")
+
+    def test_weighted_wait_identity(self):
+        # Direct sum of minutes saved over six equally likely occurrences.
+        # This includes ties, shorter and longer B, and unequal frequencies.
+        for a, first, second in product(range(1, 6), repeat=3):
+            if first == second:
+                continue
+            with self.subTest(a=a, first=first, second=second):
+                obj = json.loads(RAW)
+                obj["operating_range"] = dict(a=a, scenarios=[
+                    dict(b=first, weight=1), dict(b=second, weight=5)])
+                durations = [first] + [second] * 5
+                saved = [max(a - b, 0) for b in durations]
+                mean = Fraction(sum(saved), 2 * len(saved))
+                mass = Fraction(sum(2 * gain >= 5 for gain in saved), len(saved))
+                result = calculate(obj)
+                self.assertEqual(result["expected"]["improvement"], mean)
+                self.assertEqual(result["expected"]["candidate"], Fraction(a, 2) - mean)
+                self.assertEqual(result["mass_meeting_threshold"], mass)
+                self.assertEqual(result["decision"], "supported" if 4 * mean >= 5 else "refuted")
 
     def test_invalid_fields(self):
         for before, after, error in [
@@ -185,6 +206,84 @@ class RunTests(unittest.TestCase):
                 self.change("manifest.json", json.dumps(manifest).encode())
                 with self.assertRaisesRegex(ValueError, "replay mismatch in result." + key):
                     replay(self.out)
+
+    def test_invalid_metadata_prevents_publication(self):
+        with patch("validation.storage.revision", return_value="broken"):
+            with self.assertRaisesRegex(ValueError, "manifest.source_head"):
+                run(EXAMPLE, self.out)
+        self.assertFalse(self.out.exists())
+
+    def test_invalid_reproduction_metadata(self):
+        run(EXAMPLE, self.out)
+        meta = json.loads((self.out / "manifest.json").read_bytes())
+        for key, value in [
+            ("run_id", "not-a-uuid"),
+            ("run_id", "00000000-0000-0000-0000-000000000000"),
+            ("created_utc", "2026-02-30T10:30:00+00:00"),
+            ("created_utc", "2026-01-01T00:00:00"),
+            ("created_utc", "2026-01-01T00:00:00+01:00"),
+            ("source_head", "broken"),
+            ("dependencies", "other solver"),
+            ("implementation", "  "),
+            ("python", "unknown"),
+            ("replay", "invalid command"),
+            ("replay", "python3 -m validation replay runs/one runs/two"),
+            ("replay", "python3 -m validation replay runs/../outside"),
+            ("replay", "python3 -m validation replay runs/one && echo changed"),
+        ]:
+            with self.subTest(key=key, value=value):
+                self.change("manifest.json", json.dumps({**meta, key: value}).encode())
+                before = self.snapshot()
+                with self.assertRaisesRegex(ValueError, "manifest[.]" + key):
+                    replay(self.out)
+                self.assertEqual(self.snapshot(), before)
+        self.assertIn("manifest.replay", self.cli("replay", self.out, status=2))
+
+    def test_relocated_run_preserves_valid_metadata(self):
+        with patch.object(Path, "cwd", return_value=self.root.resolve()):
+            run(EXAMPLE, self.out.with_name("dispatcher's trial"))
+        self.out.with_name("dispatcher's trial").rename(self.out)
+        meta = json.loads((self.out / "manifest.json").read_bytes())
+        self.assertIn(str(Path("runs") / "dispatcher"), meta["replay"])
+        for source in ["unknown", "a" * 40 + "+modified", "b" * 64]:
+            meta.update(source_head=source, python="3.10.0")
+            self.change("manifest.json", json.dumps(meta).encode())
+            before = self.snapshot()
+            self.assertEqual(replay(self.out), evaluate(parse_spec(RAW)))
+            self.assertEqual(self.snapshot(), before)
+
+    def test_replay_requires_self_contained_files(self):
+        run(EXAMPLE, self.out)
+        for path in sorted(self.out.iterdir()):
+            with self.subTest(name=path.name):
+                external = self.root / path.name
+                path.rename(external)
+                try:
+                    path.symlink_to(external)
+                except (OSError, NotImplementedError) as exc:
+                    self.skipTest(f"file symlinks unavailable: {exc}")
+                with self.assertRaisesRegex(ValueError, "symbolic link"):
+                    replay(self.out)
+                path.unlink()
+                external.rename(path)
+
+    def test_rehashed_case_disagreement_identifies_field(self):
+        run(EXAMPLE, self.out)
+        meta = json.loads((self.out / "manifest.json").read_bytes())
+        result = json.loads((self.out / "result.json").read_bytes())
+        for key, value in [("weight", True), ("weight", 1.0), ("candidate", 2),
+                           ("improvement", "0")]:
+            with self.subTest(key=key):
+                row = result["scenarios"][1]
+                original = row[key]
+                row[key] = value
+                data = json.dumps(result).encode()
+                row[key] = original
+                self.change("result.json", data)
+                meta["sha256"]["result.json"] = hashlib.sha256(data).hexdigest()
+                self.change("manifest.json", json.dumps(meta).encode())
+                message = self.cli("replay", self.out, status=2)
+                self.assertIn(f"result.scenarios[1].{key}", message)
 
     def test_manifest_version_and_volatile_metadata(self):
         run(EXAMPLE, self.out)

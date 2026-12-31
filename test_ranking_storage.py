@@ -117,8 +117,11 @@ class RankingStorageTests(unittest.TestCase):
                 target[keys[-1]] = value
                 meta["sha256"]["result.json"] = self.change("result.json", modified)
                 self.change("manifest.json", meta)
-                with self.assertRaisesRegex(ValueError, "replay mismatch"):
+                with self.assertRaisesRegex(ValueError, "replay mismatch") as error:
                     replay(self.out)
+                path = "result" + "".join(f"[{k}]" if isinstance(k, int) else f".{k}"
+                                          for k in keys)
+                self.assertIn(path, str(error.exception))
         meta["sha256"]["result.json"] = self.change("result.json", original)
         meta["sha256"]["report.md"] = self.change("report.md", "altered")
         self.change("manifest.json", meta)
