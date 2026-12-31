@@ -1,5 +1,6 @@
 """Publish complete local runs and verify saved experiments."""
 from datetime import datetime, timezone
+from fractions import Fraction
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -160,11 +161,15 @@ def validate_manifest(meta):
 
 
 def check_result(saved, expected, path="result"):
-    """Follow the recomputed shape and distinguish booleans from integers."""
+    """Traverse only the recomputed shape. Never pretty-print saved values."""
+    # The writer stores fractions as reduced strings, even for whole numbers.
+    if isinstance(expected, Fraction):
+        expected = str(expected)
     if type(saved) is not type(expected):
         raise ValueError(f"replay mismatch in {path} (wrong type)")
     if isinstance(expected, dict):
-        fields(saved, expected, f"replay mismatch in {path}")
+        if saved.keys() != expected.keys():
+            raise ValueError(f"replay mismatch in {path} (wrong fields)")
         for key, value in expected.items():
             check_result(saved[key], value, f"{path}.{key}")
     elif isinstance(expected, list):
@@ -191,7 +196,7 @@ def replay(directory):
     contract = FIXED if meta["engine"] == "0.2.0" else meta
     if any(contract[key] != result[key] for key in ("model", "model_version")):
         raise ValueError("unsupported manifest model or version for saved specification")
-    check_result(decode(files["result.json"]), decode(encode(result)))
+    check_result(decode(files["result.json"]), result)
     if files["report.md"] != render(result).encode():
         raise ValueError("replay mismatch in report.md")
     return result

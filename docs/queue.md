@@ -105,6 +105,10 @@ of the four files cause an error even when the linked bytes match. The old
 location need not exist. Replay checks the three payload digests, validates
 the saved specification, recalculates every scientific field and checks the
 rendered report. Scientific comparisons require exact values and JSON types.
+Replay checks object keys and list lengths against the recomputed result
+before descending into their contents. It never serializes saved JSON values.
+This prevents nested inputs from expanding through indentation during
+comparison. The input byte limits still apply during parsing.
 An index in a mismatch message starts at zero. For example,
 `result.scenarios[1].weight` refers to the weight of the second case in
 sorted order. Valid changes in runtime metadata do not affect this comparison.

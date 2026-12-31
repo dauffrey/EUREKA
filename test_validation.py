@@ -267,6 +267,48 @@ class RunTests(unittest.TestCase):
                 path.unlink()
                 external.rename(path)
 
+    def test_replay_never_serializes_saved_results(self):
+        expected = run(EXAMPLE, self.out)
+        meta = json.loads((self.out / "manifest.json").read_bytes())
+        result = json.loads((self.out / "result.json").read_bytes())
+        # A small fixture and a serialization guard catch indentation expansion
+        # without relying on a memory limit, a large allocation or timing.
+        nested = [None] * 16
+        for _ in range(24):
+            nested = [nested]
+        with patch("json.dumps", side_effect=AssertionError("serialized during replay")):
+            self.assertEqual(replay(self.out), expected)
+        for field, value in [("a", nested), ("scenarios", [nested]),
+                             ("scenarios", [nested, result["scenarios"][1]])]:
+            with self.subTest(field=field):
+                data = json.dumps({**result, field: value}).encode()
+                self.change("result.json", data)
+                meta["sha256"]["result.json"] = hashlib.sha256(data).hexdigest()
+                self.change("manifest.json", json.dumps(meta).encode())
+                before = self.snapshot()
+                with patch("json.dumps", side_effect=AssertionError("serialized during replay")):
+                    with self.assertRaisesRegex(ValueError, "replay mismatch in result[.]" + field):
+                        replay(self.out)
+                self.assertEqual(self.snapshot(), before)
+                message = self.cli("replay", self.out, status=2)
+                self.assertIn("result." + field, message)
+                self.assertLess(len(message), 512)
+
+    def test_replay_bounds_untrusted_key_diagnostics(self):
+        run(EXAMPLE, self.out)
+        meta = json.loads((self.out / "manifest.json").read_bytes())
+        original = (self.out / "result.json").read_bytes()
+        key = b'"' + b'x' * 2048 + b'": null,'
+        for count in (1, 2):
+            with self.subTest(count=count):
+                data = b"{" + key * count + original[1:]
+                self.change("result.json", data)
+                meta["sha256"]["result.json"] = hashlib.sha256(data).hexdigest()
+                self.change("manifest.json", json.dumps(meta).encode())
+                message = self.cli("replay", self.out, status=2)
+                self.assertIn("replay mismatch" if count == 1 else "duplicate JSON key", message)
+                self.assertLess(len(message), 512)
+
     def test_rehashed_case_disagreement_identifies_field(self):
         run(EXAMPLE, self.out)
         meta = json.loads((self.out / "manifest.json").read_bytes())
