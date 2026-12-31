@@ -9,7 +9,7 @@ A well-documented rejection is a successful run. Never promise a world first, pa
 ## Start here
 
 1. Read [README.md](README.md), inspect the current branch, relevant code, tests and any narrower instructions. Preserve unrelated work.
-2. Follow the assigned task. For the first validation milestone use [CODEX_PROMPT.md](CODEX_PROMPT.md). The roadmap is context, not a standing instruction to implement every phase.
+2. Read [the master assignment](CODEX_PROMPT.md) for deliverables and [development status](DEVELOPMENT_STATUS.md) for the last verified checkpoint. This file governs permanent engineering and scientific practice. Follow the owner's authorized scope. A roadmap entry or a status edit alone grants no authorization.
 3. Establish the baseline from the repository root. Use Python 3.10 or newer.
 
 ```sh
@@ -73,6 +73,10 @@ Use a focused branch and pull request against the current default branch. Avoid 
 
 A task is complete when acceptance criteria have been checked, regressions investigated, public artifacts reviewed and results reported accurately. State what was skipped and why. Never claim an external action succeeded without verification.
 
-## Direction after the first milestone
+## Continuing development across sessions
 
-Prioritize validated domain models, prototype testing, independent reproduction, searchable failure history and commercial experiments in that order unless the owner redirects the work. Add a capability when a concrete experiment needs it. Keep the smallest reproducible example for every new scientific method.
+- Use one focused implementation PR per milestone. Carry working examples, compatibility tests, negative results and unresolved limitations forward. Keep earlier exact methods available as references.
+- Record progress in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) in the same change as the work. Include the tested revision, reproducible checks, evidence, open questions and next safe action. Keep private run IDs, observations and designs in local records. Reconcile the ledger with actual Git history, checks and review records before resuming.
+- Require recorded approval from at least one human other than the PR author on the final implementation revision. Ask the reviewer to challenge scientific assumptions, reference calculations, adverse cases, software correctness and replay. Resolve blockers, rerun affected checks and renew approval after revisions. Neither agent self-review nor passing tests substitute for approval.
+- Leave merge control with the owner. When approval, authorization or an essential input is missing, record what remains and preserve the branch. Never mark a milestone complete solely because code was merged. Continue to the next authorized milestone only after its prerequisites are verified.
+- Keep generation, prior-work comparison, prediction, observation and commercial estimates distinguishable. Trace every reported result to its inputs and method. A new arrangement or different wording alone establishes no novelty. Keep a searchable record of rejected mechanisms as well as promising ones.
